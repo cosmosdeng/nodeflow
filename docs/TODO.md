@@ -163,8 +163,9 @@
 - [ ] **smoothstep 直角线绕障上限**(P1)
   - 直角回退路径的绕障拱高目前无上限,极端位置可能拱出画布;给 bend 位移加 `maxBend` 封顶并补测试。
 
-- [ ] **发布 v0.4.0-next.5**(里程碑)
-  - 收敛上述 P1 后打 tag 发布;上一版本 v0.4.0-next.4。
+- [x] **发布 v0.4.0-next.5**(已完成,2026-12-01)
+  - tag `v0.4.0-next.5` → 提交 `1078f1a`;GitHub Actions 4 平台构建全绿,Pre-release 已发布(8 个资产:dmg ×2 / mac.zip ×2 / exe / win.zip / AppImage / deb)。
+  - 踩坑:版本号需**根 `package.json` 与 `mcp-server/package.json` 同步 bump**(有 `versionSync.test.ts` 守门),否则 CI 失败;且必须先 commit version bump 再打 tag,否则产物版本号错标。
 
 ## P3 · 进阶能力
 

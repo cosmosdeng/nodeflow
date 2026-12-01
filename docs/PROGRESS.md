@@ -6,6 +6,19 @@
 
 ---
 
+## 2026-12-01（一）发布 v0.4.0-next.5
+
+- **版本号**：根 `package.json` 与 `mcp-server/package.json` 统一 `0.4.0-next.4` → **`0.4.0-next.5`**（tag `v0.4.0-next.5` → `1078f1a`）
+- **GitHub Release**：Pre-release 已发布 —— https://github.com/cosmosdeng/nodeflow/releases/tag/v0.4.0-next.5 ；`release.yml` 4 平台 8 个资产全绿（dmg ×2 / mac.zip ×2 / exe / win.zip / AppImage / deb），`generate_release_notes` 自动生成变更说明
+- **验证**：CI（Typecheck / Lint / Test / Build）全绿；Build & Release 四个 build job + publish job 全部 success
+- **两轮发布踩坑与修正**：
+  1. tag 先于 version bump 提交推送 → tag 指向旧提交（产物版本会错标）；删远端 tag、在正确提交上重打，取消错误构建 run
+  2. 漏 bump `mcp-server/package.json` → `versionSync.test.ts` 令 CI 失败（截图中的红色 Failure）；补齐版本、提交、重打 tag、清理变成 draft 的旧 release，最终构建全绿
+- **发布规范（写入 TODO 备忘）**：bump **两个** `package.json` → 本地跑 `versionSync.test.ts` → commit → push `next` → `git tag -a` → push tag
+- **遗留**：npm 包 `@cosmosdeng/nodeflow-mcp` 仍为 `0.4.0-next.4`，本版只发 GitHub 安装包
+
+---
+
 ## 2026-12-01（二）语义归属去容器化：移除矩阵带与阶段域框，改为节点徽标呈现
 
 ### 背景
