@@ -86,41 +86,6 @@ export function createStructureSlice({ set, get }: SliceDeps): Partial<FlowStore
       }
       set({ stages: newStages });
     },
-    moveStageNodes: (id, dx, dy, moveNodes, commitHistory) => {
-      const s = get();
-      const stage = s.stages.find((st) => st.id === id);
-      if (!stage) return;
-      if (commitHistory) get().markHistory();
-      const rx = Math.round(dx);
-      const ry = Math.round(dy);
-      set((st) => ({
-        stages: st.stages.map((stg) => (stg.id === id ? { ...stg, x: stg.x + rx, y: stg.y + ry } : stg)),
-        nodes: moveNodes
-          ? st.nodes.map((n) =>
-              stage.nodeIds.includes(n.id) ? { ...n, position: { x: n.position.x + rx, y: n.position.y + ry } } : n,
-            )
-          : st.nodes,
-      }));
-    },
-    resizeStage: (id, width, height, commitHistory) => {
-      if (commitHistory) get().markHistory();
-      const s = get();
-      const stage = s.stages.find((st) => st.id === id);
-      if (!stage) return;
-      const PAD = 22;
-      // 计算最小覆盖尺寸:缩小后仍须完全包住所有归属可见节点(含内边距),否则 clamp 回最小
-      const { minW, minH } = computeStageMinSize(stage, s.nodes, PAD);
-      const w = Math.max(minW, Math.round(width));
-      const h = Math.max(minH, Math.round(height));
-      set((s2) => ({
-        stages: s2.stages.map((st) => (st.id === id ? { ...st, width: w, height: h } : st)),
-      }));
-    },
-    enterNodeToStage: (stageId, nodeId) => {
-      if (get().allLocked) return;
-      get().markHistory();
-      set((s) => ({ stages: addNodeToStage(s.stages, stageId, nodeId) }));
-    },
     detachNodesFromStages: (nodeIds) => {
       if (get().allLocked || nodeIds.length === 0) return;
       get().markHistory();
@@ -235,12 +200,6 @@ export function createStructureSlice({ set, get }: SliceDeps): Partial<FlowStore
     // 语义面板聚焦(runtime-only,不写历史、不持久化)
     setSemanticFocus: (focus) => set({ semanticFocus: focus }),
 
-    toggleStageBands: () => {
-      set((st) => ({ showStageBands: !st.showStageBands }));
-    },
-    toggleParticipantBands: () => {
-      set((st) => ({ showParticipantBands: !st.showParticipantBands }));
-    },
     runSmartArrange: () => {
       if (get().allLocked) return;
       const st = get();

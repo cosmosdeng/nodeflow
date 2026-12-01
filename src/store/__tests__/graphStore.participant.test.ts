@@ -205,8 +205,6 @@ describe('runSmartArrange(语义轴存在 → unified matrix core,与 band visib
         node('C', 500, 260, { participantId: 'p2' }),
       ],
       edges: [edge('e1', 'A', 'B'), edge('e2', 'B', 'C')],
-      showStageBands: false,
-      showParticipantBands: false,
       past: [],
       future: [],
     });

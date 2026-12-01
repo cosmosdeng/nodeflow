@@ -46,6 +46,41 @@ describe('FlowNodeComponent', () => {
     expect(container.textContent).toContain('输出');
   });
 
+  it('有归属时底部渲染归属徽标条(●参与方名 / ▍阶段名)', () => {
+    useGraphStore.setState({
+      participants: [{ id: 'p1', name: '导演', type: 'person' }],
+      participantOrder: ['p1'],
+      stages: [{ id: 's1', name: '前期筹备', x: 0, y: 0, width: 400, height: 300, nodeIds: [] }],
+      stageOrder: ['s1'],
+    });
+    const { container } = renderNode(makeData({ participantId: 'p1', stageId: 's1' } as Partial<FlowNodeData>));
+    const bar = container.querySelector('.node-ownership');
+    expect(bar).not.toBeNull();
+    const chips = bar!.querySelectorAll('.own-chip');
+    expect(chips.length).toBe(2);
+    expect(chips[0]).toHaveTextContent('导演');
+    expect(chips[0].querySelector('.own-dot')).not.toBeNull();
+    expect(chips[1]).toHaveTextContent('前期筹备');
+    expect(chips[1].querySelector('.own-bar')).not.toBeNull();
+  });
+
+  it('无归属时不渲染归属徽标条', () => {
+    const { container } = renderNode(makeData());
+    expect(container.querySelector('.node-ownership')).toBeNull();
+  });
+
+  it('归属 id 在顺序表中缺失时(旧项目数据)徽标仍显示但无专属色', () => {
+    useGraphStore.setState({
+      participants: [{ id: 'p1', name: '导演', type: 'person' }],
+      participantOrder: [],
+      stages: [],
+      stageOrder: [],
+    });
+    const { container } = renderNode(makeData({ participantId: 'p1' } as Partial<FlowNodeData>));
+    const chip = container.querySelector('.own-chip');
+    expect(chip).toHaveTextContent('导演');
+  });
+
   it('端口总数 = 输入 + 输出(各渲染一个 Handle)', () => {
     const { container } = renderNode(makeData());
     expect(container.querySelectorAll('.react-flow__handle').length).toBe(2);

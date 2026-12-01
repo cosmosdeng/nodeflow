@@ -189,8 +189,6 @@ export interface AgentGraphState {
   selection: AgentSelectionDto;
   annotations: AgentAnnotationDto[];
   arrangePending: boolean;
-  showStageBands: boolean;
-  showParticipantBands: boolean;
 }
 
 // ---- Assertions ----
@@ -200,11 +198,7 @@ export type AgentAssertionType =
   | 'assertEdgeExists'
   | 'assertParticipantAssignment'
   | 'assertStageAssignment'
-  | 'assertNodeInsideParticipant'
-  | 'assertNodeInsideStage'
   | 'assertNoOverlap'
-  | 'assertBandVisible'
-  | 'assertBandOrder'
   | 'assertNodePosition'
   // ---- Phase D ----
   | 'assertCompositeContains'

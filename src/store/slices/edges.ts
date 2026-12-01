@@ -1,6 +1,5 @@
 import type { FlowNodeData, FlowEdgeData } from '../../types';
 import type { FlowStore } from '../types';
-import { boundsToStageBox, computeStageBounds } from '../../lib/stage';
 
 import type { SliceDeps } from './deps';
 import { refreshCompositeHidden } from '../compositeHelpers';
@@ -9,74 +8,10 @@ import { annotationTargetsEdge } from '../../lib/annotation';
 import { createFlowEdge } from '../../lib/edge';
 import { setEdgeArtifact, updateEdgeArtifact } from '../../lib/artifact';
 import { findNodeById, findEdgeById } from '../../domain/graph/queries';
-import { pushOutOfRect, rectOverlaps, type Rect } from '../../lib/geometry';
 import { createDefaultNode, uid } from '../../types';
 
 export function createEdgesSlice({ set, get }: SliceDeps): Partial<FlowStore> {
   return {
-    autoGrowStage: (stageId) => {
-      const s = get();
-      const stage = s.stages.find((st) => st.id === stageId);
-      if (!stage || !stage.nodeIds.length) return;
-      const PAD = 22; // 域框内边距(节点与框边间距,遵循合理间距)
-      const GAP = 14; // 外部推挤间距
-      // 计算所有归属可见节点的包围盒
-      const bounds = computeStageBounds(stage.nodeIds, s.nodes);
-      if (!bounds) return;
-      // 目标域框
-      const growBox = boundsToStageBox(bounds, PAD);
-      const tx = growBox.x;
-      const ty = growBox.y;
-      const tw = growBox.width;
-      const th = growBox.height;
-      // 若目标框已被当前框完全包裹,无需扩大
-      if (tx >= stage.x && ty >= stage.y && tx + tw <= stage.x + stage.width && ty + th <= stage.y + stage.height) {
-        return;
-      }
-      // 需要推挤的外部元素:其他可见节点(非本域归属,含组合节点)与其他阶段域框体
-      const outsideNodes = s.nodes.filter((n) => !n.hidden && !stage.nodeIds.includes(n.id));
-      const otherStages = s.stages.filter((st2) => st2.id !== stageId);
-      const nodePos = new Map(outsideNodes.map((n) => [n.id, { ...n.position }]));
-      const stagePos = new Map(otherStages.map((st) => [st.id, { x: st.x, y: st.y }]));
-      const box: Rect = { x: tx, y: ty, width: tw, height: th };
-      // 迭代把与扩大的域框重叠的外部元素推开(保持间距)
-      const MAX = 6;
-      let changed = true;
-      for (let iter = 0; iter < MAX && changed; iter++) {
-        changed = false;
-        for (const n of outsideNodes) {
-          const p = nodePos.get(n.id)!;
-          const { w, h } = getNodeSize(n);
-          if (rectOverlaps(p.x, p.y, w, h, box, GAP)) {
-            nodePos.set(n.id, pushOutOfRect(p.x, p.y, w, h, box, GAP));
-            changed = true;
-          }
-        }
-        for (const st2 of otherStages) {
-          const p = stagePos.get(st2.id)!;
-          if (rectOverlaps(p.x, p.y, st2.width, st2.height, box, GAP)) {
-            stagePos.set(st2.id, pushOutOfRect(p.x, p.y, st2.width, st2.height, box, GAP));
-            changed = true;
-          }
-        }
-      }
-      set((st) => ({
-        stages: st.stages.map((stg) => {
-          if (stg.id === stageId) {
-            return { ...stg, x: Math.round(tx), y: Math.round(ty), width: Math.round(tw), height: Math.round(th) };
-          }
-          const p = stagePos.get(stg.id);
-          return p && (p.x !== stg.x || p.y !== stg.y) ? { ...stg, x: Math.round(p.x), y: Math.round(p.y) } : stg;
-        }),
-        nodes: st.nodes.map((n) => {
-          const p = nodePos.get(n.id);
-          return p && (p.x !== n.position.x || p.y !== n.position.y)
-            ? { ...n, position: { x: Math.round(p.x), y: Math.round(p.y) } }
-            : n;
-        }),
-      }));
-    },
-
     removePort: (id, kind, portId) => {
       if (get().allLocked) return;
       const s = get();

@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { ACTOR_META, uid, type ActorType, type FlowEdge, type FlowNode, type PortDef } from '../types';
 import { GATEWAY_META } from '../lib/gateway';
 import { computeCompositeActor, computeCompositePorts } from '../lib/composite';
+import { semanticColorOf } from '../lib/semanticColors';
 import { openCompositePopup } from '../lib/compositePopup';
 import { useGraphStore } from '../store/graphStore';
 import ActorIcon from './ActorIcon';
@@ -37,6 +38,24 @@ function FlowNodeComponent({ id, data, selected }: NodeProps<FlowNode>) {
   );
   const addAnnotation = useGraphStore((s) => s.addAnnotation);
   const toggleAnnotationCollapsed = useGraphStore((s) => s.toggleAnnotationCollapsed);
+
+  // 归属徽标数据:只订阅本节点的参与方 / 阶段名字与颜色(useShallow 切片,
+  // 其他节点归属变化 / 语义列表变化不会触发本节点重渲)
+  const ownership = useGraphStore(
+    useShallow((s) => {
+      const pid = (data.participantId ?? null) as string | null;
+      const sid = (data.stageId ?? null) as string | null;
+      const p = pid ? s.participants.find((x) => x.id === pid) : null;
+      const stg = sid ? s.stages.find((x) => x.id === sid) : null;
+      if (!p && !stg) return null;
+      return {
+        participantName: p?.name ?? '',
+        participantColor: semanticColorOf(s.participantOrder, pid),
+        stageName: stg?.name ?? '',
+        stageColor: semanticColorOf(s.stageOrder, sid),
+      };
+    }),
+  );
 
   // 悬停节点(无注释时悬停显示添加 pin;离开后延迟隐藏,留出移入 pin 的时间)
   const [nodeHovered, setNodeHovered] = useState(false);
@@ -515,6 +534,31 @@ function FlowNodeComponent({ id, data, selected }: NodeProps<FlowNode>) {
             </button>
           </div>
         </div>
+        {/* 归属徽标条:左「●参与方名」右「▍阶段名」,无归属时整条隐藏 */}
+        {ownership && (
+          <div className="node-ownership">
+            {ownership.participantName && (
+              <span
+                className="own-chip"
+                style={{ ['--own-color' as string]: ownership.participantColor ?? 'var(--text)' }}
+                title={`参与方:${ownership.participantName}`}
+              >
+                <i className="own-dot" />
+                {ownership.participantName}
+              </span>
+            )}
+            {ownership.stageName && (
+              <span
+                className="own-chip own-stage"
+                style={{ ['--own-color' as string]: ownership.stageColor ?? 'var(--text)' }}
+                title={`阶段:${ownership.stageName}`}
+              >
+                <i className="own-bar" />
+                {ownership.stageName}
+              </span>
+            )}
+          </div>
+        )}
         {/* 节点注释:红色 pin。无注释时悬停显示;有注释收起时持续显示;展开时不显示 */}
         {nodeAnnots.length === 0 ? (
           nodeHovered && (

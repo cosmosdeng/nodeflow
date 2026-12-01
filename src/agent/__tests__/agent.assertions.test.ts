@@ -81,60 +81,6 @@ describe('Agent Interface — assertions(A8)', () => {
     expect(bad.error?.code).toBe('ASSERT_NOT_PASSED');
   });
 
-  it('几何断言:语义归属正确但几何不在目标带时失败(几何 ≠ 语义)', async () => {
-    const s = await state();
-    const n01 = byLabel(s, 'Node 01');
-    const p1 = s.participants[0].id;
-    const s1 = s.stages[0].id;
-    const p2 = s.participants[1].id;
-    const s2 = s.stages[1].id;
-
-    // 语义正确
-    const semP = await act('assert', { type: 'assertParticipantAssignment', nodeId: n01.id, participantId: p1 });
-    expect(assertResult(semP)?.passed).toBe(true);
-    const semS = await act('assert', { type: 'assertStageAssignment', nodeId: n01.id, stageId: s1 });
-    expect(assertResult(semS)?.passed).toBe(true);
-
-    // 几何:Node01 在 P1/S1 带内
-    const insideP = await act('assert', { type: 'assertNodeInsideParticipant', nodeId: n01.id, participantId: p1 });
-    expect(assertResult(insideP)?.passed).toBe(true);
-    const insideS = await act('assert', { type: 'assertNodeInsideStage', nodeId: n01.id, stageId: s1 });
-    expect(assertResult(insideS)?.passed).toBe(true);
-
-    // 语义没变,但问“它是否几何落在其它带(P2/S2)” → 失败
-    const geoBadP = await act('assert', {
-      type: 'assertNodeInsideParticipant',
-      nodeId: n01.id,
-      participantId: p2,
-    });
-    expect(geoBadP.success).toBe(false);
-    expect(geoBadP.error?.code).toBe('ASSERT_NOT_PASSED');
-
-    const geoBadS = await act('assert', { type: 'assertNodeInsideStage', nodeId: n01.id, stageId: s2 });
-    expect(geoBadS.success).toBe(false);
-    expect(geoBadS.error?.code).toBe('ASSERT_NOT_PASSED');
-  });
-
-  it('band 可见性 / 顺序断言', async () => {
-    const s = await state();
-    const visP = await act('assert', { type: 'assertBandVisible', axis: 'participant' });
-    expect(assertResult(visP)?.passed).toBe(true);
-    const visS = await act('assert', { type: 'assertBandVisible', axis: 'stage' });
-    expect(assertResult(visS)?.passed).toBe(true);
-    const orderP = await act('assert', {
-      type: 'assertBandOrder',
-      axis: 'participant',
-      expectedIds: s.participants.map((p) => p.id),
-    });
-    expect(assertResult(orderP)?.passed).toBe(true);
-    const orderS = await act('assert', {
-      type: 'assertBandOrder',
-      axis: 'stage',
-      expectedIds: s.stages.map((st) => st.id),
-    });
-    expect(assertResult(orderS)?.passed).toBe(true);
-  });
-
   it('位置断言 assertNodePosition', async () => {
     const s = await state();
     const n = byLabel(s, 'Node 03');

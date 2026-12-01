@@ -5,7 +5,7 @@
  */
 import { useGraphStore } from '../store/graphStore';
 import { getAnnotationsDto, getNodesDto, getParticipantsDto, getStagesDto } from './queries';
-import { isNodeInsideParticipantBand, isNodeInsideStageBand, nodeRect, rectsOverlap, zonesOf } from './geometry';
+import { nodeRect, rectsOverlap } from './geometry';
 import { asOptionalString, asPayloadRecord, asString, asStringArray, asOptionalNumber, asBoolean } from './validation';
 import type { AgentAssertionResult, AgentAssertionType } from './types';
 
@@ -71,64 +71,6 @@ export function assertStageAssignment(p: Record<string, unknown>): AgentAssertio
     : fail('assertStageAssignment', '阶段归属语义不匹配', { stageId: actual }, { stageId: expected });
 }
 
-export function assertNodeInsideParticipant(p: Record<string, unknown>): AgentAssertionResult {
-  const nodeId = asString(p.nodeId, 'nodeId');
-  const pid = asOptionalString(p.participantId, 'participantId') ?? null;
-  const missing = requireNode(nodeId, 'assertNodeInsideParticipant');
-  if (missing) return missing;
-  const dto = getNodesDto().find((n) => n.id === nodeId)!;
-  const targetPid = pid ?? dto.participantId;
-  if (!targetPid) {
-    return fail('assertNodeInsideParticipant', '节点没有参与方,无法做几何包含断言', dto.participantId, pid);
-  }
-  const bands = zonesOf().participantBands.filter((b) => b.id === targetPid);
-  const rect = nodeRect(nodeId);
-  if (!rect) return fail('assertNodeInsideParticipant', '无法读取节点矩形', null, nodeId);
-  const inside = bands.some((b) => isNodeInsideParticipantBand(rect, b));
-  return inside
-    ? pass('assertNodeInsideParticipant', { nodeId, participantId: dto.participantId, inside: true }, { inside: true })
-    : fail(
-        'assertNodeInsideParticipant',
-        '节点矩形未被参与方行带包含',
-        {
-          nodeId,
-          participantId: dto.participantId,
-          rect,
-          band: bands.map((b) => ({ id: b.id, top: b.top, bottom: b.bottom, isEmpty: b.isEmpty })),
-        },
-        { inside: true },
-      );
-}
-
-export function assertNodeInsideStage(p: Record<string, unknown>): AgentAssertionResult {
-  const nodeId = asString(p.nodeId, 'nodeId');
-  const sid = asOptionalString(p.stageId, 'stageId') ?? null;
-  const missing = requireNode(nodeId, 'assertNodeInsideStage');
-  if (missing) return missing;
-  const dto = getNodesDto().find((n) => n.id === nodeId)!;
-  const targetSid = sid ?? dto.stageId;
-  if (!targetSid) {
-    return fail('assertNodeInsideStage', '节点没有阶段归属,无法做几何包含断言', dto.stageId, sid);
-  }
-  const bands = zonesOf().stageBands.filter((b) => b.id === targetSid);
-  const rect = nodeRect(nodeId);
-  if (!rect) return fail('assertNodeInsideStage', '无法读取节点矩形', null, nodeId);
-  const inside = bands.some((b) => isNodeInsideStageBand(rect, b));
-  return inside
-    ? pass('assertNodeInsideStage', { nodeId, stageId: dto.stageId, inside: true }, { inside: true })
-    : fail(
-        'assertNodeInsideStage',
-        '节点矩形未被阶段列带包含',
-        {
-          nodeId,
-          stageId: dto.stageId,
-          rect,
-          band: bands.map((b) => ({ id: b.id, left: b.left, right: b.right, isEmpty: b.isEmpty })),
-        },
-        { inside: true },
-      );
-}
-
 export function assertNoOverlap(p: Record<string, unknown>): AgentAssertionResult {
   const st = useGraphStore.getState();
   const scoped = Array.isArray(p.nodeIds) ? asStringArray(p.nodeIds, 'nodeIds') : null;
@@ -150,43 +92,6 @@ export function assertNoOverlap(p: Record<string, unknown>): AgentAssertionResul
     }
   }
   return pass('assertNoOverlap', { overlappingPairs: 0, nodeCount: rects.size }, { overlaps: 0 });
-}
-
-export function assertBandVisible(p: Record<string, unknown>): AgentAssertionResult {
-  const axis = asString(p.axis, 'axis');
-  if (axis !== 'participant' && axis !== 'stage') {
-    return fail('assertBandVisible', 'axis 必须是 participant 或 stage', axis, 'participant|stage');
-  }
-  const st = useGraphStore.getState();
-  const expected = asOptionalString(p.expected, 'expected') === undefined ? true : asBoolean(p.expected, 'expected');
-  const zones = zonesOf();
-  const bandId = asOptionalString(p.bandId, 'bandId') ?? null;
-  const list = axis === 'participant' ? zones.participantBands : zones.stageBands;
-  const show = axis === 'participant' ? st.showParticipantBands : st.showStageBands;
-  const exists = list.length > 0 && (!bandId || list.some((b) => b.id === bandId));
-  const visible = show && exists;
-  return visible === expected
-    ? pass('assertBandVisible', { axis, bandId, visible }, { visible: expected })
-    : fail(
-        'assertBandVisible',
-        'band 可见性与预期不符',
-        { axis, bandId, visible, show, exists },
-        { visible: expected },
-      );
-}
-
-export function assertBandOrder(p: Record<string, unknown>): AgentAssertionResult {
-  const pId = asPayloadRecord(p);
-  const axis = asString(p.axis ?? pId.axis, 'axis');
-  const key = axis === 'participant' ? 'expectedParticipantIds' : 'expectedStageIds';
-  const raw = p[key] ?? p.expectedIds;
-  const expected = asStringArray(raw, key);
-  const zones = zonesOf();
-  const actual = axis === 'participant' ? zones.participantBands.map((b) => b.id) : zones.stageBands.map((b) => b.id);
-  const ok = actual.length === expected.length && actual.every((id, i) => id === expected[i]);
-  return ok
-    ? pass('assertBandOrder', { axis, order: actual }, { order: expected })
-    : fail('assertBandOrder', 'band 顺序不匹配', { axis, order: actual }, { order: expected });
 }
 
 export function assertNodePosition(p: Record<string, unknown>): AgentAssertionResult {
@@ -306,11 +211,7 @@ const ASSERTIONS: Record<string, (p: Record<string, unknown>) => AgentAssertionR
   assertEdgeExists,
   assertParticipantAssignment,
   assertStageAssignment,
-  assertNodeInsideParticipant,
-  assertNodeInsideStage,
   assertNoOverlap,
-  assertBandVisible,
-  assertBandOrder,
   assertNodePosition,
   assertCompositeContains,
   assertNodeParent,

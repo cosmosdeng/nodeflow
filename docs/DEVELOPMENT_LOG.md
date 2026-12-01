@@ -2,6 +2,25 @@
 
 > 按时间倒序记录开发历程。新功能、重要修复、里程碑都应在此追加。
 
+## 2026-12-01 · 语义归属去容器化:移除矩阵带与阶段域框,改为节点徽标呈现(完成)
+
+用户反馈 `next` 分支的阶段域 / 角色域在设计、视觉呈现与交互方式上存在重大缺陷,经确认确定新方向:**画布上不再有任何域容器 / 矩阵带**,阶段与参与方一律通过**节点底部归属徽标条**呈现,归属语义保持单归属(数据模型不变)。
+
+- **移除**:
+  - 矩阵带渲染层 `MatrixVisualLayer.tsx` 及其全部支撑(`matrixLabelHit.ts` / `matrixBandVisibility.ts` / `elasticBands.ts` / `matrixTargets.ts` / `semanticReassignment.ts`)与对应测试;
+  - 拖拽悬停 1 秒语义再指派体系(dwell 计时、`reassignHighlight`、候选高亮、确认弹窗)与 FlowCanvas 中 200+ 行相关逻辑;
+  - 阶段域长按归属残骸(渲染组件此前已不存在)、`autoGrowStage` / `moveStageNodes` / `resizeStage` / `enterNodeToStage` 等死 action、工具栏「▦ 添加阶段域」按钮与「阶段带 / 参与方带」显示开关;
+  - Agent 的 `assertNodeInsideParticipant` / `assertNodeInsideStage` / `assertBandVisible` / `assertBandOrder` 断言与 `zonesOf` 几何;CSS 中阶段域 + 矩阵带样式约 270 行。
+- **新增**:
+  - `src/lib/semanticColors.ts`:语义调色板,参与方 / 阶段按语义面板顺序自动分配 8 色(与网关分支色 `GATEWAY_BRANCH_COLORS` 同源);
+  - `FlowNodeComponent` 底部归属徽标条(左「●参与方名」右「▍阶段名」,**useShallow 归属切片订阅**——节点只订阅自己的归属名字与颜色,语义列表变化不触发全图节点重渲;无归属时整条不渲染)。
+- **交互调整**:语义面板「新增阶段域」→「新增阶段」(不再定位画布坐标,新建后直接聚焦);阶段行定位改为成员节点;右键「脱离阶段域」→「脱离阶段」;语义面板的批量归属 ⊕⊘ 成为归属主入口。
+- **保留**:数据模型不变(`stages[]` 含兼容字段、`stageId` / `participantId` 单归属);自动排列「参与方行 × 阶段列」矩阵布局不变;Agent 的 `reassignNode` 与语义断言保留。
+- **测试**:移除 4 个测试文件 + agent/store 局部用例,新增徽标条 3 用例;**598 用例 / 62 文件全绿**;tsc / lint(0 error)/ format / build 全过。
+- **文档**:UI_UX_DESIGN §4.5 重写 + 决策记录、README(功能清单 / 对比表 / 操作表)、ARCHITECTURE(组件树 / store 描述,修正早已过时的 StageComponent 引用)。
+
+---
+
 ## 2026-10-28 · 组件层测试补齐:剩余 7 个组件(完成)
 
 继上一轮 10 个组件后,把剩下未覆盖的组件一并补齐,**组件层 0 测试的状态彻底结束**。

@@ -37,8 +37,7 @@ export type Selection =
 export type AutoEditTarget =
   | { kind: 'node-title'; id: string }
   | { kind: 'edge-label'; id: string }
-  | { kind: 'port-label'; nodeId: string; portId: string }
-  | { kind: 'stage-name'; id: string };
+  | { kind: 'port-label'; nodeId: string; portId: string };
 
 export interface FlowStore extends GraphState {
   past: GraphSnapshot[];
@@ -64,17 +63,6 @@ export interface FlowStore extends GraphState {
   arrangePending: boolean;
   /** Arrange Pending 由哪类顺序变更引起(participant/stage/both;会话态,加载旧文档时为 undefined≈both) */
   arrangePendingKind?: 'participant' | 'stage' | 'both';
-  /** Stage 列带显示开关(当前视图;同时参与 Arrange/避让行为判定,不持久化) */
-  showStageBands: boolean;
-  /** Participant 行带显示开关(当前视图;同时参与 Arrange/避让行为判定,不持久化) */
-  showParticipantBands: boolean;
-  /**
-   * Phase C:拖拽悬停时的高亮候选(runtime-only,不持久化)。
-   * 可同时承载参与方 / 阶段两个轴(交叉格内两轴独立停留互不覆盖)。
-   */
-  reassignHighlight: { participant: string | null; stage: string | null } | null;
-  /** 设置 Phase C 候选高亮(合并式;传 null 全清;不写历史) */
-  setReassignHighlight: (h: Partial<{ participant: string | null; stage: string | null }> | null) => void;
   /**
    * 语义面板聚焦项(runtime-only,不持久化、不进文档镜像):
    * 属性栏「管理…」或语义面板行点击时设置,用于在语义面板高亮对应参与方 / 阶段行,
@@ -89,8 +77,6 @@ export interface FlowStore extends GraphState {
   agentRevision: number;
   /** 推进一次 Agent state revision(+1) */
   bumpAgentRevision: () => void;
-  /** 长按进入域时的闪烁反馈:正在闪烁的阶段域 id(700ms 后自动清除) */
-  stageFlashId: string | null;
   /** 最近一次项目加载失败的用户可见错误信息(null 表示无) */
   loadError: string | null;
 
@@ -168,19 +154,8 @@ export interface FlowStore extends GraphState {
   syncStageMembership: () => void;
   /** 把指定节点从所有阶段域中脱离 */
   detachNodeFromStages: (nodeId: string) => void;
-  /** 移动阶段域(及其内部节点,保持相对关系);commitHistory=false 用于拖拽过程 */
-  moveStageNodes: (id: string, dx: number, dy: number, moveNodes: boolean, commitHistory: boolean) => void;
-  /** 调整阶段域大小(右下角拖拽);commitHistory=false 用于拖拽过程 */
-  resizeStage: (id: string, width: number, height: number, commitHistory: boolean) => void;
-  /** 把节点加入某阶段域(长按进入);若已在其它域先移出,写历史 */
-  enterNodeToStage: (stageId: string, nodeId: string) => void;
-  /** 把一批节点从所有阶段域中脱离(右键「脱离阶段域」) */
+  /** 把一批节点从所有阶段域中脱离(右键「脱离阶段」) */
   detachNodesFromStages: (nodeIds: string[]) => void;
-  /**
-   * 阶段域自动扩大:按归属节点包围盒(含内边距)重算域框;
-   * 若扩大后与外部节点/组合/其他阶段域重叠,按最小位移把外部元素推开(保持间距)。
-   */
-  autoGrowStage: (stageId: string) => void;
   /**
    * 删除节点的某个输入 / 输出端口(该方向至少保留 1 个)。
    * 会同步删除连到该端口的连线,并记录历史(撤销可恢复端口与连线)。
@@ -248,10 +223,6 @@ export interface FlowStore extends GraphState {
   reorderStage: (fromIndex: number, toIndex: number) => void;
   /** 消费 Arrange Pending(占位:仅 arrangePending→false;本阶段不执行真实几何布局,不改 node.position) */
   runArrange: () => void;
-  /** 切换 Stage 列带显示(当前视图;不持久化) */
-  toggleStageBands: () => void;
-  /** 切换 Participant 行带显示(当前视图;不持久化) */
-  toggleParticipantBands: () => void;
   /**
    * 合并按钮核心逻辑(替代旧「自动排列」+「Arrange」):
    * - 选中的组合 → 组合内部自动排列(不进入 band 模式);

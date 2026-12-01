@@ -202,7 +202,5 @@ export function getGraphStateDto(): AgentGraphState {
     selection: toSelectionDto(s.selected),
     annotations: s.annotations.map(toAnnotationDto),
     arrangePending: s.arrangePending,
-    showStageBands: s.showStageBands,
-    showParticipantBands: s.showParticipantBands,
   };
 }

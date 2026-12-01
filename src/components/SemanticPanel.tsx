@@ -55,7 +55,7 @@ export default function SemanticPanel({ onClose }: Props) {
   const setSelected = useGraphStore((s) => s.setSelected);
   const setSemanticFocus = useGraphStore((s) => s.setSemanticFocus);
 
-  const { screenToFlowPosition, setCenter } = useReactFlow();
+  const { setCenter } = useReactFlow();
 
   const [newPartName, setNewPartName] = useState('');
   const [newPartType, setNewPartType] = useState<ParticipantType>('person');
@@ -184,23 +184,21 @@ export default function SemanticPanel({ onClose }: Props) {
     setCenter(target.position.x + 115, target.position.y + 60, { zoom: 1.1, duration: 450 });
   }
 
-  /** 单击阶段行:聚焦 + 定位到阶段域中心,并选中域内第一个节点(如有) */
+  /** 单击阶段行:聚焦 + 定位到第一个成员节点并选中(无成员则仅聚焦) */
   function focusStage(sid: string) {
     setSemanticFocus({ kind: 'stage', id: sid });
     const st = stages.find((x) => x.id === sid);
     if (!st) return;
-    setCenter(st.x + st.width / 2, st.y + st.height / 2, { zoom: 0.9, duration: 450 });
     const first = st.nodeIds.map((nid) => nodes.find((n) => n.id === nid)).find((n) => n && !n.hidden);
-    if (first) setSelected({ kind: 'node', id: first.id });
+    if (!first) return;
+    setCenter(first.position.x + 115, first.position.y + 60, { zoom: 0.9, duration: 450 });
+    setSelected({ kind: 'node', id: first.id });
   }
 
   function handleAddStage() {
-    const pos = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-    const id = addStage(pos.x - 250, pos.y - 150, 500, 300);
-    if (id) {
-      selectStage(id);
-      setSemanticFocus({ kind: 'stage', id });
-    }
+    // 阶段不再有画布域框,几何参数仅为兼容数据模型;新建后直接聚焦
+    const id = addStage(0, 0, 500, 300);
+    if (id) setSemanticFocus({ kind: 'stage', id });
   }
 
   function handleDeleteParticipant(pid: string) {
@@ -395,12 +393,12 @@ export default function SemanticPanel({ onClose }: Props) {
           <div className="pp-section-title">阶段(流程分段)</div>
           <div className="pp-add-row">
             <button className="pp-btn" onClick={handleAddStage} disabled={allLocked}>
-              ＋ 新增阶段域
+              ＋ 新增阶段
             </button>
-            <span className="helper">在画布中央创建一个阶段域,随后可拖动 / 改名 / 排序。</span>
+            <span className="helper">新建一个阶段,可在属性栏把节点归属到它;自动排列时按阶段分列。</span>
           </div>
           {stages.length === 0 ? (
-            <div className="pp-empty">还没有阶段。新增阶段域后,可在属性栏把节点归属到某个阶段。</div>
+            <div className="pp-empty">还没有阶段。新增阶段后,可在属性栏把节点归属到某个阶段。</div>
           ) : (
             <SemanticOrderList
               kind="stage"

@@ -39,7 +39,7 @@ let deleteParticipant = vi.fn();
 let addOrganization = vi.fn();
 let updateOrganization = vi.fn();
 let deleteOrganization = vi.fn();
-let addStage = vi.fn();
+let addStage = vi.fn((): string => 'new-stage');
 let deleteStage = vi.fn();
 let setSemanticFocus = vi.fn();
 let assignParticipantToMany = vi.fn();
@@ -71,7 +71,7 @@ beforeEach(() => {
   addOrganization = vi.fn();
   updateOrganization = vi.fn();
   deleteOrganization = vi.fn();
-  addStage = vi.fn();
+  addStage = vi.fn((): string => 'new-stage');
   deleteStage = vi.fn();
   setSemanticFocus = vi.fn();
   assignParticipantToMany = vi.fn();
@@ -157,10 +157,11 @@ describe('SemanticPanel', () => {
     expect(addOrganization).toHaveBeenCalledWith('后期组');
   });
 
-  it('点击「新增阶段域」调用 addStage(坐标为视口中心换算)', () => {
+  it('点击「新增阶段」调用 addStage(阶段不再有画布域框,直接聚焦)', () => {
     renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: /新增阶段域/ }));
+    fireEvent.click(screen.getByRole('button', { name: /新增阶段/ }));
     expect(addStage).toHaveBeenCalledTimes(1);
+    expect(setSemanticFocus).toHaveBeenCalledWith(expect.objectContaining({ kind: 'stage' }));
   });
 
   it('选中舞台行后删除:弹确认并通过后调用 deleteStage', async () => {
@@ -192,7 +193,7 @@ describe('SemanticPanel', () => {
     renderPanel();
     expect(screen.getByPlaceholderText('组织名称')).toBeDisabled();
     expect(screen.getByPlaceholderText('名称')).toBeDisabled();
-    expect(screen.getByRole('button', { name: /新增阶段域/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /新增阶段/ })).toBeDisabled();
     expect(screen.getAllByRole('button', { name: '添加' })[0]).toBeDisabled();
   });
 

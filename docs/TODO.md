@@ -16,6 +16,13 @@
 
 ## P1 · 体验与健壮性
 
+- [x] **语义归属去容器化:移除矩阵带与阶段域框,改为节点徽标呈现**(已完成,2026-12-01)
+  - 决策:画布上不再有任何域容器 / 矩阵带;阶段与参与方一律通过**节点底部归属徽标条**呈现(左「●参与方名」右「▍阶段名」,语义调色板 8 色自动分配);归属语义保持单归属,数据模型不变。
+  - 移除:`MatrixVisualLayer` 及全部支撑(matrixLabelHit / matrixBandVisibility / elasticBands / matrixTargets / semanticReassignment)、dwell 语义再指派体系、死 action(autoGrowStage / moveStageNodes / resizeStage / enterNodeToStage)、工具栏带开关与「添加阶段域」按钮、Agent 三类带断言、CSS 死样式约 270 行。
+  - 新增:`semanticColors.ts` 调色板 + FlowNodeComponent 归属徽标条(`useShallow` 切片订阅,无归属不渲染)。
+  - 交互:语义面板「新增阶段」不再定位画布坐标;阶段行定位改为成员节点;文案去「域」。
+  - 测试:598 用例 / 62 文件全绿。遗留:网关菱形暂无徽标条;组合塌缩态暂不聚合归属。
+
 - [x] **键盘微调纳入历史栈**(已完成)
   - 问题:方向键移动走 `onNodesChange`,历史只在 `handleNodeDragStart` 打点 → 键盘移动无法撤销。
   - 修复:新增 store action `nudgeSelectedNodes(dx, dy, mergeWindowMs = 500)`,移动前 `markHistory()`;连续按键在窗口内合并为一条历史,一次撤销回到移动前。`App.tsx` 方向键分支改走该 action;新增 6 个 store 用例。

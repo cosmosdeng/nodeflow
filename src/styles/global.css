@@ -1560,155 +1560,46 @@ body,
   opacity: 0.6;
 }
 
-/* ---------- 流程阶段域(Stage) ---------- */
-/* 阶段域 overlay 层:跟随 viewport,但不拦截画布事件(内部 nf-stage 恢复交互) */
-.stage-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  /* 需高于 React Flow 内置覆盖层(annotation-layer z:4 / node-annot-area z:6),否则拦截不到事件 */
-  z-index: 10;
-  overflow: visible;
-}
-/* 域框:虚线边框 + 低饱和低明度光谱填充(与边框同色),支持移动与右下角调整大小 */
-/* 整个域 pointer-events:none(完全穿透,内部节点/连线/产物不受影响);
-   仅头部(拖域/名称)与右下角手柄(resize)恢复交互 */
-.nf-stage {
-  pointer-events: none;
-  border: 2px dashed var(--stage-color, var(--border-strong));
-  border-radius: 10px;
-  background: transparent;
-  box-shadow: 0 0 0 1px transparent;
-  transition: box-shadow 0.12s, background 0.12s;
-}
-/* 内部填充层:低透明光谱色,pointer-events:none 穿透,不挡内部节点/连线/产物 */
-.nf-stage-body {
-  position: absolute;
-  inset: 2px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--stage-color, var(--border-strong)) 12%, transparent);
-  pointer-events: none;
-}
-/* 四边拖拽条:只覆盖边框(中间镂空,不挡内部节点),pointer-events:auto,用于拖拽移动域框 */
-/* 命中区域适当加宽,便于选中拖动 */
-.nf-stage-edge {
-  position: absolute;
-  pointer-events: auto;
-  cursor: move;
-}
-.nf-edge-top {
-  left: -6px;
-  right: -6px;
-  top: -6px;
-  height: 14px;
-}
-.nf-edge-bottom {
-  left: -6px;
-  right: -6px;
-  bottom: -6px;
-  height: 14px;
-}
-.nf-edge-left {
-  top: -6px;
-  bottom: -6px;
-  left: -6px;
-  width: 14px;
-}
-.nf-edge-right {
-  top: -6px;
-  bottom: -6px;
-  right: -6px;
-  width: 14px;
-}
-.nf-stage:hover {
-  box-shadow: 0 0 0 1px var(--stage-color, var(--border-strong));
-}
-.nf-stage.selected {
-  border-style: solid;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--stage-color, var(--border-strong)) 45%, transparent);
-}
-/* 节点长按进入阶段域时的闪烁反馈 */
-@keyframes nf-stage-flash {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-.nf-stage.flash {
-  animation: nf-stage-flash 0.35s ease-in-out 2;
-}
-.react-flow__node.nf-flash .nf-node {
-  animation: nf-stage-flash 0.35s ease-in-out 2;
-}
-/* 右下角调整大小手柄(仅选中/悬停时显示) */
-.nf-stage-resize {
-  position: absolute;
-  right: -7px;
-  bottom: -7px;
-  width: 14px;
-  height: 14px;
-  cursor: nwse-resize;
-  border-radius: 3px;
-  border: 1px solid var(--stage-color, var(--border-strong));
-  background: var(--bg-panel);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--stage-color, var(--border-strong)) 30%, transparent);
-  pointer-events: auto;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.nf-stage:hover .nf-stage-resize,
-.nf-stage.selected .nf-stage-resize {
-  opacity: 1;
-}
-.nf-stage-head {
-  position: absolute;
-  top: -12px;
-  left: 10px;
+/* ---------- 节点归属徽标条(参与方 + 阶段,底部) ---------- */
+/* 左「●参与方名」右「▍阶段名」,各带语义调色板专属色;无归属时整条不渲染 */
+.node-ownership {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  padding: 2px 8px;
-  background: var(--bg-panel);
-  border: 1px solid var(--stage-color, var(--border-strong));
-  border-radius: 999px;
-  color: var(--text);
+  padding: 3px 10px 5px;
   font-size: 11px;
-  font-weight: 600;
-  max-width: calc(100% - 20px);
-  pointer-events: auto;
+  line-height: 1.2;
 }
-.nf-stage-name {
-  white-space: nowrap;
+.own-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 60%;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+  color: var(--text);
+  opacity: 0.82;
+  cursor: default;
 }
-.nf-stage-name:focus {
-  white-space: normal;
+.own-dot,
+.own-bar {
+  flex: none;
+  background: var(--own-color, var(--text));
 }
-.nf-stage-count {
-  font-size: 10px;
-  color: var(--text-faint);
-  background: var(--bg-panel-2);
-  border-radius: 999px;
-  padding: 0 6px;
-  line-height: 1.4;
-  flex-shrink: 0;
+.own-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
 }
-.stage-annot-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  font-size: 12px;
-  line-height: 1;
-  flex-shrink: 0;
+.own-bar {
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
 }
-.stage-annot-btn.has {
-  opacity: 0.75;
-}
+
 /* 连线注释区域(始终显示;展开的注释框为持久内容) */
 .edge-annot-area {
   display: flex;
@@ -2755,127 +2646,6 @@ body,
   background: rgba(255, 197, 61, 0.1);
   border-color: rgba(255, 197, 61, 0.55);
   animation: mx-arrange-pulse 1.5s ease-in-out infinite;
-}
-
-/* ---------- Phase B:MatrixVisualLayer(B2 body bands + B3 fixed labels) ---------- */
-.matrix-visual-layer {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-/* B2 body bands:Stage 列(冷 cyan/blue) + Swimlane 行(暖 amber) */
-.matrix-body-layer {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  /* Spike 验证可行:置于 RF nodes/edges 之下,不吞节点交互 */
-  z-index: -1;
-}
-
-.matrix-band {
-  position: absolute;
-  box-sizing: border-box;
-  pointer-events: none;
-}
-
-/* Stage column:冷色、低饱和、低 alpha */
-.matrix-col {
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-  border-right: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
-/* Swimlane row:暖 amber/orange、低 alpha */
-.matrix-row {
-  background: color-mix(in srgb, #ffb55e 9%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, #ffb55e 14%, transparent);
-}
-
-.matrix-row.empty {
-  /* 空参与方带:更淡,避免误导为有内容 */
-  background: color-mix(in srgb, #ffb55e 5%, transparent);
-}
-
-/* B3 viewport-fixed labels:Stage 顶条 + Swimlane 左条,字号/尺寸视觉恒定 */
-.matrix-label-layer {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.matrix-label {
-  position: absolute;
-  box-sizing: border-box;
-  pointer-events: auto;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-  cursor: default;
-}
-
-.matrix-label.stage {
-  background: color-mix(in srgb, var(--accent) 16%, var(--bg-panel));
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-top: none;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-radius: 0 0 7px 7px;
-  padding: 0 8px;
-}
-
-.matrix-label.lane {
-  background: color-mix(in srgb, #ffb55e 16%, var(--bg-panel));
-  border: 1px solid color-mix(in srgb, #ffb55e 45%, transparent);
-  border-left: none;
-  border-radius: 0 7px 7px 0;
-  padding: 0 8px;
-}
-
-.matrix-label.lane.empty {
-  background: color-mix(in srgb, #ffb55e 9%, var(--bg-panel));
-  border-color: color-mix(in srgb, #ffb55e 30%, transparent);
-  opacity: 0.9;
-}
-
-/* 贴边守卫:承接顶部/左缘条区域的指针,避免双击 label 时误触发空白建节点 */
-.matrix-gutter-guard {
-  position: absolute;
-  pointer-events: auto;
-}
-
-/* Phase C:拖拽悬停候选带的视觉反馈(高亮≠语义变更,运行时清除) */
-.matrix-band.reassign-target {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 90%, #fff);
-  filter: brightness(1.12);
-}
-.matrix-label.reassign-target-label {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 85%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 95%, #fff);
-}
-
-.matrix-label.editing {
-  padding: 0;
-  border-color: var(--accent);
-}
-
-.matrix-label-input {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  border: none;
-  outline: none;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  padding: 0 6px;
-  border-radius: inherit;
 }
 
 /* 大纲参与方/阶段 双击改名输入框 */

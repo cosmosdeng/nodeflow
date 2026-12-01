@@ -67,8 +67,6 @@ export default function Toolbar({
   const toggleLockAll = useGraphStore((s) => s.toggleLockAll);
   const setSelected = useGraphStore((s) => s.setSelected);
   const requestAutoEdit = useGraphStore((s) => s.requestAutoEdit);
-  const addStage = useGraphStore((s) => s.addStage);
-  const selectStage = useGraphStore((s) => s.selectStage);
   const createDocument = useGraphStore((s) => s.createDocument);
   const clearGraph = useGraphStore((s) => s.clearGraph);
   const loadGraph = useGraphStore((s) => s.loadGraph);
@@ -79,10 +77,6 @@ export default function Toolbar({
   const saveDocument = useGraphStore((s) => s.saveDocument);
   const arrangePending = useGraphStore((s) => s.arrangePending);
   const runSmartArrange = useGraphStore((s) => s.runSmartArrange);
-  const showStageBands = useGraphStore((s) => s.showStageBands);
-  const showParticipantBands = useGraphStore((s) => s.showParticipantBands);
-  const toggleStageBands = useGraphStore((s) => s.toggleStageBands);
-  const toggleParticipantBands = useGraphStore((s) => s.toggleParticipantBands);
   const { screenToFlowPosition, fitView, getViewport, setViewport } = useReactFlow();
 
   const handleAddNode = () => {
@@ -93,19 +87,6 @@ export default function Toolbar({
     const id = addNode(undefined, { x: pos.x - 115, y: pos.y - 60 });
     setSelected({ kind: 'node', id });
     requestAutoEdit({ kind: 'node-title', id });
-  };
-
-  const handleAddStage = () => {
-    const pos = screenToFlowPosition({
-      x: window.innerWidth / 2,
-      y: window.innerHeight / 2,
-    });
-    const id = addStage(pos.x - 250, pos.y - 150, 500, 300);
-    if (id) {
-      selectStage(id);
-      // 新建阶段域后自动进入名称编辑态(域框左上角名称框)
-      requestAutoEdit({ kind: 'stage-name', id });
-    }
   };
 
   const handleExport = () => {
@@ -416,14 +397,6 @@ export default function Toolbar({
       </button>
       <button
         className="tb-btn"
-        disabled={allLocked}
-        title="添加流程阶段域(矩形虚线框,把节点完全拖入即归属)"
-        onClick={handleAddStage}
-      >
-        ▦ 添加阶段域
-      </button>
-      <button
-        className="tb-btn"
         disabled={allLocked || nodes.filter((n) => n.selected).length < 2}
         title="将选中的 2 个以上节点组合为一个组合节点,支持把已有组合节点编入新组合"
         onClick={() => {
@@ -458,20 +431,6 @@ export default function Toolbar({
         onClick={() => toggleAllAnnotations()}
       >
         💬 注释
-      </button>
-      <button
-        className={`tb-btn tb-band ${showStageBands ? 'active' : ''}`}
-        onClick={toggleStageBands}
-        title="Stage 列带显示开关:仅影响视觉显示;只要存在 Stage 语义,自动排列仍按 Stage 列布局(与带是否隐藏无关)"
-      >
-        ▮ 阶段带
-      </button>
-      <button
-        className={`tb-btn tb-band ${showParticipantBands ? 'active' : ''}`}
-        onClick={toggleParticipantBands}
-        title="Participant 行带显示开关:仅影响视觉显示;只要存在 Participant 语义,自动排列仍按 Participant 行布局(与带是否隐藏无关)"
-      >
-        ▬ 参与方带
       </button>
 
       <span className="sep" />

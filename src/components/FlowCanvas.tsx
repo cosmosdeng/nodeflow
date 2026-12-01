@@ -20,12 +20,8 @@ import FlowEdgeComponent from './FlowEdgeComponent';
 import ContextMenu, { type ContextMenuState } from './ContextMenu';
 import ConfirmDialog, { type ConfirmDialogState } from './ConfirmDialog';
 import AnnotationBox from './AnnotationBox';
-import MatrixVisualLayer from './MatrixVisualLayer';
-import { findMatrixLabelHit } from './matrixLabelHit';
 import { useGraphStore } from '../store/graphStore';
 import { changeGatewayType, createGatewayNode, GATEWAY_KINDS, GATEWAY_META } from '../lib/gateway';
-import { computeMatrixTargetZones } from '../lib/matrixTargets';
-import { hoverCandidate, type ReassignmentAxis } from '../lib/semanticReassignment';
 import { type FlowNode, type FlowEdge, type EdgeStyle, type Stage } from '../types';
 
 const nodeTypes: NodeTypes = { flow: FlowNodeComponent };
@@ -73,14 +69,6 @@ export default function FlowCanvas() {
   const toggleAnnotationCollapsed = useGraphStore((s) => s.toggleAnnotationCollapsed);
   const setAnnotationPosition = useGraphStore((s) => s.setAnnotationPosition);
 
-  // Phase C:拖拽释放在目标带后弹出的重分配确认(仅 runtime)
-  const [reassignRequest, setReassignRequest] = useState<{
-    nodeId: string;
-    dropPos: { x: number; y: number };
-    options: { axis: ReassignmentAxis; toId: string; label: string }[];
-    nodeLabel: string;
-  } | null>(null);
-
   // 右键菜单状态
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   // 删除确认对话框
@@ -95,35 +83,25 @@ export default function FlowCanvas() {
   // Delete / Backspace 删除前确认。
   // React Flow 12 的 onBeforeDelete 对 Promise<boolean> 返回值处理不可靠(多选删除会失效),
   // 因此此处始终返回 false 阻止 React Flow 自动删除,改为确认后手动删除待删除的节点与连线。
-  const pendingDeleteRef = useRef<{
-    nodes: FlowNode[];
-    edges: FlowEdge[];
-    stage: Stage | null;
-  }>({ nodes: [], edges: [], stage: null });
+  const pendingDeleteRef = useRef<{ nodes: FlowNode[]; edges: FlowEdge[] }>({ nodes: [], edges: [] });
   const handleBeforeDelete = useCallback(
     ({ nodes, edges }: { nodes: FlowNode[]; edges: FlowEdge[] }) => {
       if (allLocked) return Promise.resolve(false);
-      // 若仅选中了阶段域(非节点/连线),则按删除阶段域处理
-      const st = useGraphStore.getState();
-      const selectedStage = st.stages.find((s) => s.selected) ?? null;
-      if (!nodes.length && !edges.length && !selectedStage) return Promise.resolve(false);
-      pendingDeleteRef.current = { nodes, edges, stage: selectedStage };
+      if (!nodes.length && !edges.length) return Promise.resolve(false);
+      pendingDeleteRef.current = { nodes, edges };
       const parts: string[] = [];
       if (nodes.length) parts.push(`${nodes.length} 个节点`);
       if (edges.length) parts.push(`${edges.length} 条连线`);
-      if (selectedStage) parts.push(`阶段域「${selectedStage.name || '未命名'}」`);
       const label = `确定删除选中的 ${parts.join(' 和 ')}?`;
       setConfirmDialog({
         title: '删除确认',
-        message: `${label}${
-          selectedStage ? '\n删除阶段域后,内部节点 / 组合自动脱离,变为自由节点,连线保持不变。' : ''
-        }\n撤销删除(Ctrl+Z)可还原。`,
+        message: `${label}\n撤销删除(Ctrl+Z)可还原。`,
         confirmLabel: '删除',
         cancelLabel: '取消',
         danger: true,
         onConfirm: () => {
-          const { nodes: dn, edges: de, stage: dStage } = pendingDeleteRef.current;
-          pendingDeleteRef.current = { nodes: [], edges: [], stage: null };
+          const { nodes: dn, edges: de } = pendingDeleteRef.current;
+          pendingDeleteRef.current = { nodes: [], edges: [] };
           const g = useGraphStore.getState();
           // 删除连线(需在删节点前,避免悬空)
           de.forEach((e) => {
@@ -132,11 +110,9 @@ export default function FlowCanvas() {
           dn.forEach((n) => {
             if (g.nodes.some((x) => x.id === n.id)) g.deleteNode(n.id);
           });
-          // 删除阶段域:内部节点 / 组合自动脱离,变为自由节点,连线不变
-          if (dStage && g.stages.some((x) => x.id === dStage.id)) g.deleteStage(dStage.id);
         },
         onCancel: () => {
-          pendingDeleteRef.current = { nodes: [], edges: [], stage: null };
+          pendingDeleteRef.current = { nodes: [], edges: [] };
         },
       });
       return Promise.resolve(false); // 阻止 React Flow 自动删除,由 onConfirm 手动处理
@@ -192,231 +168,15 @@ export default function FlowCanvas() {
     [setSelected],
   );
 
-  // 长按 1 秒进入阶段域:计时器与当前目标
-  const stageEnterTimerRef = useRef<number | null>(null);
-  const stageEnterTargetRef = useRef<{ stageId: string; nodeId: string } | null>(null);
-
-  const clearStageEnterTimer = useCallback(() => {
-    if (stageEnterTimerRef.current != null) {
-      window.clearTimeout(stageEnterTimerRef.current);
-      stageEnterTimerRef.current = null;
-    }
-    stageEnterTargetRef.current = null;
-  }, []);
-
-  // ---- Phase C Semantic Reassignment(drag → hover ≈1s → 反馈 → 确认) ----
-  // 运行时状态不持久化、不写历史;确认后唯一权威变更入口 = graphStore.reassignNode。
-  const draggingNodeRef = useRef<string | null>(null);
-  const multiDragRef = useRef(false);
-  const dwellRef = useRef<
-    { axis: ReassignmentAxis; timer: number | null; targetId: string | null; nodeId: string | null }[]
-  >([
-    { axis: 'participant', timer: null, targetId: null, nodeId: null },
-    { axis: 'stage', timer: null, targetId: null, nodeId: null },
-  ]);
-
-  const clearDwellAxis = useCallback((axis: ReassignmentAxis) => {
-    const rec = dwellRef.current.find((r) => r.axis === axis);
-    if (!rec) return;
-    if (rec.timer != null) {
-      window.clearTimeout(rec.timer);
-      rec.timer = null;
-    }
-    rec.targetId = null;
-    rec.nodeId = null;
-  }, []);
-  const clearAllDwell = useCallback(() => {
-    clearDwellAxis('participant');
-    clearDwellAxis('stage');
-  }, [clearDwellAxis]);
-
-  const semanticsOfNode = useCallback((nodeId: string) => {
+  const handleNodeDragStart = useCallback(() => {
+    setIsNodeDragging(true);
+    // 拖动开始即快照:一次拖动(含可能的归属变更)只产生一条历史
     const st = useGraphStore.getState();
-    const n = st.nodes.find((x) => x.id === nodeId);
-    const pid =
-      n?.data?.participantId && st.participants.some((p) => p.id === n.data!.participantId)
-        ? n.data!.participantId
-        : undefined;
-    const sid = st.stages.find((s) => s.nodeIds.includes(nodeId))?.id;
-    return { participantId: pid, stageId: sid };
+    if (!st.allLocked) st.markHistory();
   }, []);
 
-  // 命中判定与渲染层同源(横向无限行带只看 Y、纵向无限列带只看 X);同目标不算候选
-  const bandHitsOf = useCallback(
-    (node: FlowNode) => {
-      const st = useGraphStore.getState();
-      const zones = computeMatrixTargetZones({
-        nodes: st.nodes,
-        edges: st.edges,
-        participants: st.participants,
-        participantOrder: st.participantOrder,
-        stages: st.stages,
-        stageOrder: st.stageOrder,
-      });
-      const rf = getNode(node.id) as (FlowNode & { measured?: { width?: number; height?: number } }) | undefined;
-      const w = rf?.measured?.width ?? node.width ?? 230;
-      const h = rf?.measured?.height ?? node.height ?? 100;
-      const nx = node.position.x;
-      const ny = node.position.y;
-      let pid: string | null = null;
-      if (st.showParticipantBands) {
-        for (const z of zones.participants) {
-          if (ny < z.bottom && ny + h > z.top) {
-            pid = z.id;
-            break;
-          }
-        }
-      }
-      let sid: string | null = null;
-      if (st.showStageBands) {
-        for (const z of zones.stages) {
-          if (nx < z.right && nx + w > z.left) {
-            sid = z.id;
-            break;
-          }
-        }
-      }
-      const sem = semanticsOfNode(node.id);
-      const pCand = pid ? hoverCandidate(node.id, sem, { axis: 'participant', targetId: pid }) : null;
-      const sCand = sid ? hoverCandidate(node.id, sem, { axis: 'stage', targetId: sid }) : null;
-      return {
-        participantId: pCand ? pid : null,
-        stageId: sCand ? sid : null,
-      };
-    },
-    [getNode, semanticsOfNode],
-  );
-
-  const scheduleDwell = useCallback(
-    (axis: ReassignmentAxis, node: FlowNode, targetId: string) => {
-      const rec = dwellRef.current.find((r) => r.axis === axis)!;
-      if (rec.timer != null) {
-        window.clearTimeout(rec.timer);
-        rec.timer = null;
-      }
-      rec.targetId = targetId;
-      rec.nodeId = node.id;
-      const nodeId = node.id;
-      rec.timer = window.setTimeout(() => {
-        rec.timer = null;
-        if (draggingNodeRef.current !== nodeId) return;
-        const cur = getNode(nodeId) as (FlowNode & { measured?: unknown }) | undefined;
-        if (!cur) return;
-        // 触发前复核仍在本带:离开/换带则取消,防止 stale timer
-        const hit = bandHitsOf(cur as FlowNode);
-        const still = axis === 'participant' ? hit.participantId === targetId : hit.stageId === targetId;
-        if (!still) return;
-        // 两轴独立写,交叉格内 participant/stage 候选可同时存在
-        useGraphStore
-          .getState()
-          .setReassignHighlight(axis === 'participant' ? { participant: targetId } : { stage: targetId });
-      }, 950);
-    },
-    [bandHitsOf, getNode],
-  );
-
-  const handleNodeDragStart = useCallback(
-    (_: unknown, node: FlowNode) => {
-      setIsNodeDragging(true);
-      clearStageEnterTimer();
-      clearAllDwell();
-      const st = useGraphStore.getState();
-      draggingNodeRef.current = node.id;
-      multiDragRef.current = getNodes().filter((n) => n.selected).length > 1;
-      if (!st.allLocked) st.markHistory(); // 拖动开始即快照,保证 confirm 后一次 Undo 还原 position+semantic
-      st.setReassignHighlight(null);
-    },
-    [clearStageEnterTimer, clearAllDwell, getNodes],
-  );
-
-  // 拖拽过程中:对已归属节点实时收拢 legacy 域框;并检测矩阵带停留形成 Phase C 候选
-  const handleNodeDrag = useCallback(
-    (_: unknown, node: FlowNode) => {
-      const st = useGraphStore.getState();
-      if (st.allLocked || st.activeTabId !== 'main') return;
-      if (multiDragRef.current || node.id !== draggingNodeRef.current) return;
-      const ownedStage = st.stages.find((sg) => sg.nodeIds.includes(node.id));
-      if (ownedStage) st.autoGrowStage(ownedStage.id);
-      const hits = bandHitsOf(node);
-      if (hits.participantId) {
-        scheduleDwell('participant', node, hits.participantId);
-      } else {
-        clearDwellAxis('participant');
-        if (st.reassignHighlight?.participant != null) st.setReassignHighlight({ participant: null });
-      }
-      if (hits.stageId) {
-        scheduleDwell('stage', node, hits.stageId);
-      } else {
-        clearDwellAxis('stage');
-        if (st.reassignHighlight?.stage != null) st.setReassignHighlight({ stage: null });
-      }
-    },
-    [bandHitsOf, clearDwellAxis, scheduleDwell],
-  );
-
-  const handleNodeDragStop = useCallback(
-    (_: unknown, node: FlowNode) => {
-      setIsNodeDragging(false);
-      draggingNodeRef.current = null;
-      multiDragRef.current = false;
-      clearStageEnterTimer();
-      clearAllDwell();
-      const st = useGraphStore.getState();
-      // 拖拽结束:对归属域节点再收敛一次域框(可能缩小回节点包围盒)
-      const owned = st.stages.filter((sg) => sg.nodeIds.some((nid) => st.nodes.find((n) => n.id === nid && !n.hidden)));
-      owned.forEach((sg) => st.autoGrowStage(sg.id));
-      // 仅在“停留形成候选 + 释放在同一带内”时弹出确认;否则保持语义不变
-      // 参与方 / 阶段两轴独立判定:交叉格内可同时出现两个选项,各自确认只改对应轴
-      const hl = st.reassignHighlight;
-      const hits = bandHitsOf(node);
-      const options: { axis: ReassignmentAxis; toId: string; label: string }[] = [];
-      if (hl?.participant != null && hits.participantId === hl.participant) {
-        const p = st.participants.find((x) => x.id === hl.participant);
-        options.push({ axis: 'participant', toId: hl.participant, label: `参与方 → ${p?.name ?? hl.participant}` });
-      }
-      if (hl?.stage != null && hits.stageId === hl.stage) {
-        const s = st.stages.find((x) => x.id === hl.stage);
-        options.push({ axis: 'stage', toId: hl.stage, label: `阶段 → ${s?.name ?? hl.stage}` });
-      }
-      if (options.length) {
-        const n = st.nodes.find((x) => x.id === node.id);
-        setReassignRequest({
-          nodeId: node.id,
-          dropPos: { x: node.position.x, y: node.position.y },
-          options,
-          nodeLabel: n?.data.label || node.id,
-        });
-      } else {
-        st.setReassignHighlight(null);
-      }
-    },
-    [clearStageEnterTimer, clearAllDwell, bandHitsOf],
-  );
-
-  // 确认/取消(取消不改变任何 semantic;位置已随普通拖动保留在同一条历史里)
-  const applyReassignAxis = useCallback(
-    (axis: ReassignmentAxis, toId: string) => {
-      const req = reassignRequest;
-      if (!req) return;
-      const st = useGraphStore.getState();
-      st.reassignNode(
-        req.nodeId,
-        {
-          position: req.dropPos,
-          participantId: axis === 'participant' ? toId : undefined,
-          stageId: axis === 'stage' ? toId : undefined,
-        },
-        { recordHistory: false },
-      );
-      st.setReassignHighlight(null);
-      setReassignRequest(null);
-    },
-    [reassignRequest],
-  );
-  const cancelReassign = useCallback(() => {
-    const st = useGraphStore.getState();
-    st.setReassignHighlight(null);
-    setReassignRequest(null);
+  const handleNodeDragStop = useCallback(() => {
+    setIsNodeDragging(false);
   }, []);
 
   /**
@@ -621,9 +381,9 @@ export default function FlowCanvas() {
             },
           },
           {
-            label: multi ? `脱离阶段域 (${targets.length})` : '脱离阶段域',
+            label: multi ? `脱离阶段 (${targets.length})` : '脱离阶段',
             disabled: allLocked || !anyInStage,
-            hint: !anyInStage ? '选中的节点不在阶段域内' : undefined,
+            hint: !anyInStage ? '选中的节点未归属任何阶段' : undefined,
             onClick: () => detachNodesFromStages(targets.map((n) => n.id)),
           },
           {
@@ -915,12 +675,6 @@ export default function FlowCanvas() {
     let lastY = 0;
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
-      // 坐标级排除:命中 Matrix label 区域(即使浮层/事件时序导致 target 非 chip)不建节点
-      const rect = el.getBoundingClientRect();
-      if (findMatrixLabelHit(e.clientX - rect.left, e.clientY - rect.top)) {
-        last = 0;
-        return;
-      }
       const t = e.target as HTMLElement | null;
       // 排除节点内部(节点双击是编辑/选中)
       if (t?.closest?.('.react-flow__node')) {
@@ -1000,7 +754,6 @@ export default function FlowCanvas() {
         onEdgeClick={handleEdgeClick}
         onPaneClick={handlePaneClick}
         onNodeDragStart={handleNodeDragStart}
-        onNodeDrag={handleNodeDrag}
         onNodeDragStop={handleNodeDragStop}
         onBeforeDelete={handleBeforeDelete}
         onNodeDoubleClick={(_, node) => setSelected({ kind: 'node', id: node.id })}
@@ -1154,38 +907,9 @@ export default function FlowCanvas() {
             );
           })}
         </div>
-
-        {/* Phase B B2:Matrix body bands(derived visual layer,pointer-events:none) */}
-        <MatrixVisualLayer />
       </ReactFlow>
       <ContextMenu menu={contextMenu} onClose={closeContextMenu} />
       <ConfirmDialog dialog={confirmDialog} onClose={closeConfirmDialog} />
-
-      {/* Phase C:拖放候选后的最小确认(仅 runtime;确认 = reassignNode 原子事务) */}
-      {reassignRequest && (
-        <div className="nf-modal-mask" onMouseDown={cancelReassign}>
-          <div className="nf-modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <div className="nf-modal-title">语义重分配</div>
-            <div className="nf-modal-message">
-              将节点「{reassignRequest.nodeLabel}」重新分配?可分别确认参与方或阶段;取消则不改变归属。
-            </div>
-            <div className="nf-modal-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {reassignRequest.options.map((o) => (
-                <button
-                  key={`${o.axis}-${o.toId}`}
-                  className="nf-btn primary"
-                  onClick={() => applyReassignAxis(o.axis, o.toId)}
-                >
-                  {o.label}
-                </button>
-              ))}
-              <button className="nf-btn" onClick={cancelReassign}>
-                取消
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

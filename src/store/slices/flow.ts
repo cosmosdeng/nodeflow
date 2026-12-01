@@ -162,11 +162,6 @@ export function createFlowSlice({ set, get }: SliceDeps): Partial<FlowStore> {
 
     requestAutoEdit: (t) => set({ pendingAutoEdit: t }),
 
-    setReassignHighlight: (h) =>
-      set((s) => ({
-        reassignHighlight: h === null ? null : { participant: null, stage: null, ...(s.reassignHighlight ?? {}), ...h },
-      })),
-
     bumpAgentRevision: () => set((s) => ({ agentRevision: s.agentRevision + 1 })),
 
     setEdgeStyle: (style) => {
