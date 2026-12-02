@@ -44,6 +44,10 @@ jobs:
       - name: Install dependencies
         run: bun install
 
+      - name: Install rpm toolchain (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
       - name: Build app
         run: bun run build
 
