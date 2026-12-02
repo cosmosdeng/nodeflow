@@ -6,7 +6,7 @@
 
 - **动机**:为 Fedora 提供 rpm 安装包;`package.json` `build.linux.target` 增加 `rpm`。
 - **GitHub Release**:Pre-release 已发布 —— https://github.com/cosmosdeng/nodeflow/releases/tag/v0.4.0-next.6 ;**9 个资产**(新增 `nodeflow-0.4.0-next.6.x86_64.rpm`),4 平台构建 + publish 全绿。
-- **npm**:`@cosmosdeng/nodeflow-mcp@0.4.0-next.6` 待发布(如需同步另行 `npm publish`)。
+- **npm**:`@cosmosdeng/nodeflow-mcp@0.4.0-next.6` 已发布,`next` / `latest` 两个 dist-tag 均指向 `0.4.0-next.6`(registry CDN 传播有约 1-2 分钟延迟,验证以 registry 原始数据为准)。
 - **三个发布踩坑(连续修正)**:
   1. **rpmbuild 缺失**:electron-builder 的 rpm target 走内置 fpm 1.9.3 调用系统 `rpmbuild`,ubuntu runner 默认没装 → workflow 加 `sudo apt-get install -y rpm`(仅 linux job)。
   2. **fpm 与新 rpmbuild 不兼容**:`ubuntu-latest`(26.04)的 rpm 4.20+ 与 fpm 1.9.3(2018)组合 `rpmbuild` 直接失败且无 stderr 细节,无法调参绕过 → Linux 构建固定 **ubuntu-22.04**(rpm 4.17,验证过的组合)。修完先用**不带 tag 的 workflow_dispatch 验证构建**确认 rpm 可产出,再重打 tag 发布。

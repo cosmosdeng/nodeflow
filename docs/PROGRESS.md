@@ -10,6 +10,7 @@
 
 - **变更**：`build.linux.target` 增加 `rpm`；`release.yml` 产物路径补 `*.rpm`；workflow_dispatch 支持指定 tag 补发
 - **GitHub Release**：Pre-release 已发布 —— https://github.com/cosmosdeng/nodeflow/releases/tag/v0.4.0-next.6 ，**9 个资产**（新增 `nodeflow-0.4.0-next.6.x86_64.rpm`），全平台构建 + publish 全绿
+- **npm**：`@cosmosdeng/nodeflow-mcp@0.4.0-next.6` 已发布，`next` / `latest` dist-tag 均已指向 `0.4.0-next.6`
 - **三轮构建踩坑与修正**：
   1. 首跑只出 AppImage+deb：补发机制 checkout 的是 tag 旧提交，rpm 配置不在里面 → 发新 tag
   2. `rpmbuild` 未安装 → linux job 加 `apt-get install -y rpm`
