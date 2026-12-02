@@ -15,7 +15,7 @@
   1. tag 先于 version bump 提交推送 → tag 指向旧提交（产物版本会错标）；删远端 tag、在正确提交上重打，取消错误构建 run
   2. 漏 bump `mcp-server/package.json` → `versionSync.test.ts` 令 CI 失败（截图中的红色 Failure）；补齐版本、提交、重打 tag、清理变成 draft 的旧 release，最终构建全绿
 - **发布规范（写入 TODO 备忘）**：bump **两个** `package.json` → 本地跑 `versionSync.test.ts` → commit → push `next` → `git tag -a` → push tag
-- **遗留**：npm 包 `@cosmosdeng/nodeflow-mcp` 仍为 `0.4.0-next.4`，本版只发 GitHub 安装包
+- **npm**：`@cosmosdeng/nodeflow-mcp@0.4.0-next.5` 已发布（`npm publish --tag next`，prepack 自动 esbuild 打包，9.7 kB），`next` / `latest` dist-tag 均已指向 `0.4.0-next.5`；验证以 registry 原始数据为准（npm view 有本地 packument 缓存）
 
 ---
 

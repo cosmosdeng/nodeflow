@@ -8,7 +8,7 @@
 - **GitHub Release**:Pre-release 已发布 —— https://github.com/cosmosdeng/nodeflow/releases/tag/v0.4.0-next.5 ;`release.yml` 4 平台构建全绿,**8 个资产**(arm64/x64 dmg、arm64/x64 mac.zip、win.exe、win.zip、AppImage、deb)。
 - **本版核心**:语义归属去容器化(`0652da8`,见下)+ 组件层测试补齐(`9db7314`)+ 文档同步(`54a0e7b`)。BREAKING:Agent 移除 4 个带几何断言。
 - **发布踩坑(两轮)**:① 先推 tag 后 commit version bump → tag 指向旧提交,产物版本会错标,已删 tag 重打并取消错误构建;② 只 bump 根 `package.json`,漏了 `mcp-server/package.json` → `src/store/__tests__/versionSync.test.ts:7` 令 CI 失败(expected 0.4.0-next.5 / received 0.4.0-next.4),补齐后重打 tag,旧 draft release 清理、新构建全绿。**结论:发布前本地先跑 `versionSync.test.ts`,顺序是 bump 两个 package.json → commit → push → tag → push tag**。
-- **遗留**:npm 包 `@cosmosdeng/nodeflow-mcp` 仍停在 `0.4.0-next.4`,本版只发了 GitHub 安装包;如需同步 npm,另行发布并更新 `next` / `latest` dist-tag。
+- **npm**:`@cosmosdeng/nodeflow-mcp@0.4.0-next.5` 已发布,`next` 与 `latest` 两个 dist-tag 均指向 `0.4.0-next.5`(发布后 npm view 短暂显示旧值是本地 packument 缓存,registry 原始数据为准)。
 
 ---
 
