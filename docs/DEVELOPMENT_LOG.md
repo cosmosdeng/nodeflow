@@ -2,6 +2,19 @@
 
 > 按时间倒序记录开发历程。新功能、重要修复、里程碑都应在此追加。
 
+## 2026-12-02 · 发布 v0.4.0-next.6(完成)——Linux 增加 RPM 安装包(Fedora)
+
+- **动机**:为 Fedora 提供 rpm 安装包;`package.json` `build.linux.target` 增加 `rpm`。
+- **GitHub Release**:Pre-release 已发布 —— https://github.com/cosmosdeng/nodeflow/releases/tag/v0.4.0-next.6 ;**9 个资产**(新增 `nodeflow-0.4.0-next.6.x86_64.rpm`),4 平台构建 + publish 全绿。
+- **npm**:`@cosmosdeng/nodeflow-mcp@0.4.0-next.6` 待发布(如需同步另行 `npm publish`)。
+- **三个发布踩坑(连续修正)**:
+  1. **rpmbuild 缺失**:electron-builder 的 rpm target 走内置 fpm 1.9.3 调用系统 `rpmbuild`,ubuntu runner 默认没装 → workflow 加 `sudo apt-get install -y rpm`(仅 linux job)。
+  2. **fpm 与新 rpmbuild 不兼容**:`ubuntu-latest`(26.04)的 rpm 4.20+ 与 fpm 1.9.3(2018)组合 `rpmbuild` 直接失败且无 stderr 细节,无法调参绕过 → Linux 构建固定 **ubuntu-22.04**(rpm 4.17,验证过的组合)。修完先用**不带 tag 的 workflow_dispatch 验证构建**确认 rpm 可产出,再重打 tag 发布。
+  3. **补发资产的 checkout 陷阱**:给已发布 tag 补产物时,workflow 会 checkout tag 指向的旧提交——旧提交里没有新配置,构建出的还是旧目标。解法:workflow_dispatch 支持指定 tag(选中该 tag 的提交并发布到对应 release,已有资产追加/覆盖),但配置变更本身必须进新 tag。
+- **CI 网络备注**:GitHub Actions 正常;本地 push 偶发 HTTP2 framing layer 错误,`git -c http.version=HTTP/1.1` 绕过。
+
+---
+
 ## 2026-12-01 · 发布 v0.4.0-next.5(完成)
 
 - **版本号**:根 `package.json` 与 `mcp-server/package.json` 统一 → `0.4.0-next.5`,tag `v0.4.0-next.5` → 提交 `1078f1a`。

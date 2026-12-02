@@ -6,6 +6,18 @@
 
 ---
 
+## 2026-12-02（二）发布 v0.4.0-next.6：Linux 增加 RPM 安装包
+
+- **变更**：`build.linux.target` 增加 `rpm`；`release.yml` 产物路径补 `*.rpm`；workflow_dispatch 支持指定 tag 补发
+- **GitHub Release**：Pre-release 已发布 —— https://github.com/cosmosdeng/nodeflow/releases/tag/v0.4.0-next.6 ，**9 个资产**（新增 `nodeflow-0.4.0-next.6.x86_64.rpm`），全平台构建 + publish 全绿
+- **三轮构建踩坑与修正**：
+  1. 首跑只出 AppImage+deb：补发机制 checkout 的是 tag 旧提交，rpm 配置不在里面 → 发新 tag
+  2. `rpmbuild` 未安装 → linux job 加 `apt-get install -y rpm`
+  3. `ubuntu-latest`(26.04, rpm 4.20+) 与内置 fpm 1.9.3 不兼容 → Linux 构建固定 **ubuntu-22.04**，先不带 tag 验证构建确认 rpm 产出，再重打 tag 发布
+- **流程规范**：配置类变更必须进新 tag（补发机制只适用于「产物路径漏传」类问题）；发布前可先 `workflow_dispatch` 无 tag 验证构建
+
+---
+
 ## 2026-12-01（一）发布 v0.4.0-next.5
 
 - **版本号**：根 `package.json` 与 `mcp-server/package.json` 统一 `0.4.0-next.4` → **`0.4.0-next.5`**（tag `v0.4.0-next.5` → `1078f1a`）
