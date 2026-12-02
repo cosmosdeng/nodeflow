@@ -24,7 +24,8 @@ jobs:
           # macOS Intel (x64) — 用 macos-15-intel(macos-13 即将淘汰,runner 排队过长)
           - os: macos-15-intel
             args: --mac --x64
-          - os: ubuntu-latest
+          # rpm(fpm 1.9.3)与新 ubuntu(24.04+/rpm 4.19+)不兼容,固定 22.04(rpm 4.17,验证过的组合)
+          - os: ubuntu-22.04
             args: --linux
           - os: windows-latest
             args: --win
